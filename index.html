@@ -214,6 +214,7 @@ tr.liked>th button{color:#4176e6}
 </div>
 <div id="dexPanel" hidden>
 <section><strong>图鉴分类</strong><div class="pills" id="dexSections"></div></section>
+<section><strong>特长</strong><div class="pills" id="dexSpecs"></div></section>
 <section><strong>收录说明</strong><span class="muted" id="dexCount"></span></section>
 </div>
 </aside>
@@ -244,7 +245,7 @@ const pad3=n=>String(n).padStart(3,'0');
 const button=(label,act,i,cls='',pressed=null)=>'<button class="'+cls+'" data-'+act+'="'+i+'"'+(pressed===null?'':' aria-pressed="'+pressed+'"')+'>'+html(label)+'</button>';
 const tagBtn=(t,cls='tag')=>button(t,'tag',tags.indexOf(t),cls+(selected.has(t)?' sel':''),selected.has(t));
 let mode=0,kind=0,every=false,full=false,mon=-1;
-let view=0,fSel=new Set(),fMon=-1,dSec=-1;
+let view=0,fSel=new Set(),fMon=-1,dSec=-1,dSpec=-1;
 const fScope={event:true,sea:true};
 const notes={'空调':'按模式提供温暖或凉爽。','晴雨飘浮泡泡':'雨水形态增加湿度，太阳形态降低湿度。','大排风扇':'干燥效果的资料有分歧，请以实际环境反馈为准。','熔炉':'温暖效果的资料有分歧。','金属熔炉':'温暖效果的资料有分歧。','面包窑':'温暖效果的资料有分歧。','油灯':'光照效果的资料有分歧。'};
 const heatValues={'火堆':60,'火炬':60,'壁挂火炬':60,'篝火':60,'营火':60,'石头壁炉':60,'炉灶':60,'空调':60,'火力发电机':60,'鸭嘴宝宝喷火像':60,'细长蜡烛':10,'诡异的蜡烛':10,'炽热岩石':60,'熔岩':60,'热热岩':30,'温泉':30,'岩浆岩':10};
@@ -253,6 +254,7 @@ const tagCell=t=>'<span class="'+(env.includes(t)?'env':'')+'">'+button(tagName(
 index.forEach((v,i)=>{v.id=i;v.key=norm(v.n)});
 const mons=monsList.map(([n,...t],id)=>({id,n,t,key:norm(n)}));
 const labelCount=index.filter(v=>v.k!==kinds[3]).length;
+const specList=(()=>{const c=new Map();pokedex.entries.forEach(e=>e.sp.forEach(s=>c.set(s,(c.get(s)||0)+1)));return [...c.keys()].sort((a,b)=>c.get(b)-c.get(a)||a.localeCompare(b,'zh-CN'))})();
 function renderMetrics(){
  if(view===0){$('metrics').innerHTML='<span><strong>'+labelCount+'</strong>家具与设施</span><span><strong>'+(tags.length-env.length)+'</strong>喜好标签</span><span><strong>'+env.length+'</strong>居住环境</span>'}
  else if(view===1){$('metrics').innerHTML='<span><strong>'+foods.length+'</strong>种食物</span><span><strong>'+foods.filter(f=>f.k).length+'</strong>有料理做法</span><span><strong>'+flavors.length+'</strong>种口味</span>'}
@@ -265,7 +267,8 @@ function initUI(){
  $('types').innerHTML=types.map((t,i)=>button(t,'kind',i,'',i===0)).join('');
  $('flavorPills').innerHTML=flavors.map((t,i)=>button(t,'flavor',i,'',false)).join('');
  $('dexSections').innerHTML=button('全部','dsec',-1,'',true)+pokedex.sections.map((s,i)=>button(s.short,'dsec',i,'',false)).join('');
- $('dexCount').textContent='共 '+pokedex.entries.length+' 种形态，'+pokedex.sections.length+' 个分类。点击卡片查看栖息地。';
+ $('dexSpecs').innerHTML=button('全部','dspec',-1,'',true)+specList.map((s,i)=>button(s,'dspec',i,'',false)).join('');
+ $('dexCount').textContent='共 '+pokedex.entries.length+' 种形态，'+pokedex.sections.length+' 个图鉴分类、'+specList.length+' 种特长。可按分类和特长筛选，点击卡片查看栖息地。';
 }
 function pick(i){ if(view===1){pickFlavor(i);return} mon=i;selected.clear();mons[i].t.forEach(t=>{if(t!==$('exclude').value)selected.add(t)});every=false;$('q').value='';mode=1;refresh() }
 function pickFlavor(i){ fMon=i;const fl=monFlavors[mons[i].n]||['',''];fSel=new Set(fl[0]?[fl[0]]:[]);$('q').value='';refresh() }
@@ -366,6 +369,7 @@ function drawDex(){
  const shown=[];
  pokedex.entries.forEach((e,i)=>{
   if(dSec>=0&&e.s!==dSec)return;
+  if(dSpec>=0&&!e.sp.includes(specList[dSpec]))return;
   if(q){
    const hay=norm(e.n+' '+e.t.join(' ')+' '+e.sp.join(' ')+' '+e.hs.map(h=>h[0]).join(' ')+' #'+pad3(e.d)+' '+e.d+' '+e.en);
    if(!hay.includes(q))return;
@@ -381,11 +385,12 @@ function drawDex(){
  });
  $('dexGrid').innerHTML=cards;
  $('dexGrid').hidden=shown.length===0;
- $('summary').innerHTML='<b>'+shown.length+'</b> 只宝可梦'+(dSec>=0?' · '+html(pokedex.sections[dSec].name):'')+(q?' · 已筛选':'');
+ $('summary').innerHTML='<b>'+shown.length+'</b> 只宝可梦'+(dSec>=0?' · '+html(pokedex.sections[dSec].name):'')+(dSpec>=0?' · '+html(specList[dSpec]):'')+(q?' · 已筛选':'');
  $('expand').hidden=true;
  $('empty').hidden=shown.length>0;
- $('active').innerHTML=dSec>=0?button(pokedex.sections[dSec].short+' ×','dsec',-1):'';
+ $('active').innerHTML=(dSec>=0?button(pokedex.sections[dSec].short+' ×','dsec',-1):'')+(dSpec>=0?button(specList[dSpec]+' ×','dspec',-1):'');
  for(const el of $('dexSections').querySelectorAll('button'))el.setAttribute('aria-pressed',+el.dataset.dsec===dSec);
+ for(const el of $('dexSpecs').querySelectorAll('button'))el.setAttribute('aria-pressed',+el.dataset.dspec===dSpec);
  document.documentElement.style.setProperty('--offset',$('bar').offsetHeight+'px');
 }
 function draw(){ if(view===0)drawFurniture();else if(view===1)drawFlavor();else drawDex() }
@@ -400,8 +405,8 @@ function setView(v){
  $('dexPanel').hidden=view!==2;
  $('mainTable').hidden=view===2;
  $('dexGrid').hidden=view!==2;
- $('clear').textContent=view===1?'清空口味':view===2?'清空分类':'清空标签';
- $('q').placeholder=view===2?'搜索宝可梦、编号、属性或栖息地':view===1?'搜索宝可梦、口味或食物':'搜索家具、喜好标签或宝可梦';
+ $('clear').textContent=view===1?'清空口味':view===2?'清空筛选':'清空标签';
+ $('q').placeholder=view===2?'搜索宝可梦、编号、属性、特长或栖息地':view===1?'搜索宝可梦、口味或食物':'搜索家具、喜好标签或宝可梦';
  for(const b of $('view').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.view===view);
  renderMetrics();
  refresh();
@@ -409,7 +414,7 @@ function setView(v){
 function reset(){
  $('panel').classList?.remove('open');$('filters').textContent='筛选 ▾';$('filters').setAttribute('aria-expanded','false');
  selected.clear();mon=-1;kind=0;mode=0;every=false;full=false;$('extra').checked=false;$('exclude').value='';$('q').value='';$('panel').scrollTop=0;
- fSel=new Set();fMon=-1;fScope.event=true;fScope.sea=true;dSec=-1;
+ fSel=new Set();fMon=-1;fScope.event=true;fScope.sea=true;dSec=-1;dSpec=-1;
  refresh();window.scrollTo(0,0)
 }
 function details(i){
@@ -478,6 +483,7 @@ document.addEventListener('click',e=>{
  if('flavor'in p){const t=flavors[+p.flavor];if(fSel.has(t))fSel.delete(t);else fSel.add(t);fMon=-1;refresh();return}
  if('dex'in p)return dexDetails(+p.dex);
  if('dsec'in p){dSec=+p.dsec;refresh();return}
+ if('dspec'in p){dSpec=+p.dspec;refresh();return}
  if('item'in p)return details(+p.item);
  if('more'in p){let t=tags[+p.more];if(expanded.has(t))expanded.delete(t);else expanded.add(t);draw();return}
  if('mon'in p)return pick(+p.mon);
@@ -486,7 +492,7 @@ document.addEventListener('click',e=>{
  else if('same'in p){selected.clear();const v=index[+p.same];v.t.forEach(t=>selected.add(t));mode=1;mon=-1;every=true;kind=0;$('extra').checked=v.k===kinds[3];$('q').value=$('exclude').value=''}
  else if('remove'in p||b.id==='clear'){
   if(view===1){fMon=-1;fSel=new Set()}
-  else if(view===2){dSec=-1}
+  else if(view===2){dSec=-1;dSpec=-1}
   else{mon=-1;selected.clear();$('exclude').value=''}
  }
  else if('unban'in p)$('exclude').value='';
